@@ -1,93 +1,252 @@
-# Analyze-Access v2.0.0
+# Analyze-Access
 
-A professional, Bash-based Apache `access.log` analyzer and security
-detection tool. Built for learning, DFIR, Blue Team, and SOC-related use
-cases — no dependencies beyond standard POSIX/GNU utilities
-(`awk`, `grep`, `sed`, `sort`, `uniq`, `cut`, `tr`, `head`, `tail`, `wc`).
+**Bash-based Apache Access Log Analyzer & Security Detection Tool**
 
-## Quick Start
+Analyze-Access is a command-line tool for examining Apache access logs, identifying suspicious web requests, detecting common attack patterns, and assessing IP-level risk. It is designed as a practical Blue Team / SOC learning project.
+
+
+## Features
+
+### Core log analysis
+- HTTP status-code and request-method breakdowns
+- Request statistics, including total requests and unique IPs and URLs
+- Top requested URLs, source IPs, User-Agents, and referrers
+
+### Security detection
+- SQL injection indicators
+- Cross-Site Scripting (XSS) indicators
+- Path traversal attempts
+- Command injection indicators
+- Suspicious User-Agent strings
+- Sensitive-file access attempts
+- Web-shell related indicators
+- Combined suspicious URL detection
+
+### Attack detection
+- Brute-force login activity
+- Web scanning and probing
+- Directory enumeration
+- Login endpoint abuse
+- High-volume request floods
+- Per-IP request spikes
+
+### IP and time analysis
+- Per-IP behavior profiles
+- Risk scores and threat levels
+- Top suspicious IPs
+- Hourly request counts and activity timelines
+- Traffic spikes and attack timelines
+- Peak and quiet-period analysis
+
+### Advanced analysis and output
+- Multi-indicator correlation
+- Statistical anomaly detection
+- Automated security summary
+- Text, JSON, and CSV output modes
+
+
+
+## Requirements
+
+- Linux or another Unix-like environment
+- Bash
+- Common command-line utilities: `awk`, `grep`, `sed`, `sort`, `uniq`, `cut`, `tr`, `head`, `tail`, `wc`, `mktemp`, and `seq`
+- `tput` is optional and is used for terminal colors when available
+
+No external Python packages or third-party Bash libraries are required.
+
+## Installation
+
+Clone the repository:
 
 ```bash
-chmod +x use.sh logo.sh
-./use.sh access.log --summary          # recommended default: full security digest
-./use.sh access.log --security         # run every Phase 2 detector
-./use.sh access.log --ips --top 25     # top 25 IPs by request count
-./use.sh access.log --ip 1.2.3.4 --profile   # deep-dive on one IP
-./use.sh access.log --report           # summary + security + attacks + risk
-./use.sh access.log --summary --json   # machine-readable output
+git clone https://github.com/0xgbreil/Analyze-Access.git
+cd Analyze-Access
 ```
 
-Run `./use.sh --help` for the full option list.
+Make the main script executable:
 
-## Project Layout
-
-```
-use.sh                   Main entry point — CLI parsing & orchestration
-logo.sh                  Banner (sourced by use.sh, editable independently)
-lib/
-  common.sh               Colors, globals, print/severity helpers
-  validate.sh              Input & argument validation
-  parser.sh                 Single-pass log parser -> normalized TSV cache
-  core_analysis.sh           Phase 1: status/methods/urls/ips/UAs/referrers
-  security.sh                 Phase 2: SQLi/XSS/traversal/cmdi/webshell/etc.
-  attacks.sh                   Phase 3: bruteforce/scanning/enum/flood/spikes
-  ip_analysis.sh                 Phase 4: per-IP profiling & risk scoring
-  time_analysis.sh                Phase 5: hourly/timeline/spikes/peak
-  advanced.sh                      Phase 6: correlation/anomalies/summary
-  help.sh                           --help / --version text
+```bash
+chmod +x use.sh
 ```
 
-## How It Works
+## Quick start
 
-The raw log is parsed **once** (`lib/parser.sh`) into a tab-separated
-intermediate file:
+Run the default security summary:
 
+```bash
+./use.sh sample/access.log --summary
 ```
-ip  timestamp  method  path  protocol  status  size  referrer  useragent
+
+Show the available options:
+
+```bash
+./use.sh --help
 ```
 
-Every analysis phase reads from this cache instead of re-parsing the raw
-log, which keeps the tool fast even on logs with millions of lines
-(~300,000 lines / full security summary in ~3.5s in testing).
+![Help](docs/screenshots/01-help.png)
 
-## Risk Scoring Model
+Display the top 25 source IPs:
 
-Each IP gets a 0-100 score combining:
+```bash
+./use.sh sample/access.log --ips --top 25
+```
 
-- Error rate (up to 20 pts)
-- Security-payload pattern hits — SQLi/XSS/traversal/cmdi/etc. (up to 30 pts)
-- Suspicious User-Agent match (10 pts)
-- Login/auth endpoint hammering (10-20 pts)
-- Total request volume over a dynamic (median-based) flood threshold (20 pts)
-- Single-minute request spikes (15 pts)
+Run all Phase 2 security detectors:
 
-Thresholds: **LOW** < 25, **MEDIUM** 25-49, **HIGH** 50-74, **CRITICAL** 75-100.
+```bash
+./use.sh sample/access.log --security
+```
 
-## Extending
 
-- New detection patterns: add to the pattern variables at the top of
-  `lib/security.sh` (SQLI_PATTERNS, XSS_PATTERNS, etc.) or `lib/attacks.sh`.
-- New CLI flags: add a `case` arm in `use.sh`'s argument loop and dispatch
-  table, and implement the corresponding function in the relevant `lib/*.sh`.
-- New output formats: each analysis function already branches on
-  `$OUTPUT_FORMAT` ("", "json", "csv") — follow the existing pattern.
 
-## Output Formats
+Review one IP address:
 
-- **Text** (default): colored, sectioned terminal output.
-- **`--json`**: each invoked analysis prints its own JSON value (object or
-  array) to stdout. Combining multiple flags (or `--report`) produces a
-  concatenated stream of JSON values, not a single wrapping document.
-- **`--csv`**: each analysis prints its own CSV block with a header row.
-  Fields that may contain commas/quotes (URLs, User-Agents, referrers) are
-  quoted per CSV convention.
+```bash
+./use.sh sample/access.log --ip 192.168.1.50 --profile
+```
 
-## Notes
+Generate a combined report:
 
-- `logo.sh` is intentionally separate from `use.sh` — replace it with your
-  own banner without touching the main script.
-- Detection patterns are tuned for reasonable precision on typical
-  Apache combined-log traffic; as with any signature-based tool, review
-  findings before taking action and tune thresholds (env vars like
-  `BRUTEFORCE_THRESHOLD`, `SCANNING_THRESHOLD`, `ENUM_THRESHOLD`,
-  `FLOOD_MULTIPLIER`, `SPIKE_THRESHOLD`) to your own traffic patterns.
+```bash
+./use.sh sample/access.log --report
+```
+
+Export an analysis as JSON or CSV:
+
+```bash
+./use.sh sample/access.log --summary --json
+./use.sh sample/access.log --ips --top 25 --csv
+```
+
+Multiple analysis options can be combined in one command:
+
+```bash
+./use.sh sample/access.log --status --sqli --risk
+```
+
+## Analysis phases
+
+| Phase | Area | Main capabilities |
+|---|---|---|
+| 1 | Core analysis | HTTP statuses, methods, request statistics, URLs, IPs, User-Agents, referrers |
+| 2 | Security detection | SQLi, XSS, traversal, command injection, suspicious User-Agents, sensitive files, web shells |
+| 3 | Attack detection | Brute force, scanning, enumeration, login abuse, floods, request spikes |
+| 4 | IP behavior and risk | IP profiling, risk scoring, threat levels, suspicious IP ranking |
+| 5 | Time analysis | Hourly activity, timelines, traffic spikes, attack timeline, peak activity |
+| 6 | Advanced analysis | Indicator correlation, anomaly detection, automated security summary |
+
+## How it works
+
+The tool parses the input log into a normalized, tab-separated working file. The analysis modules then use this parsed data for their respective checks. Temporary working data is created for each run and removed when the script exits.
+
+The parser is intended for Apache access logs using a common/combined-style format. Other formats may not be parsed correctly.
+
+## Risk scoring
+
+The current risk model assigns each IP a score from 0 to 100 using several signals:
+
+- HTTP error rate
+- Matches against security-related request patterns
+- Suspicious User-Agent matches
+- Login and authentication endpoint activity
+- Request volume compared with a median-based threshold
+- Per-minute request spikes
+
+Threat levels are classified as:
+
+| Score | Threat level |
+|---:|---|
+| 0–24 | LOW |
+| 25–49 | MEDIUM |
+| 50–74 | HIGH |
+| 75–100 | CRITICAL |
+
+These scores are heuristic indicators intended to help prioritize log review. They should not be treated as proof of compromise.
+
+## Output formats
+
+- **Text:** human-readable terminal output (default).
+- **JSON (`--json`):** machine-readable output.
+- **CSV (`--csv`):** tabular output suitable for further analysis.
+
+When multiple analysis flags are combined in JSON mode, each selected analysis emits its own JSON value. The combined output is therefore a stream of JSON values rather than one enclosing JSON document.
+
+## Screenshots
+
+The following screenshots are suggested to demonstrate the tool. Save the images in `docs/screenshots/` using these exact filenames, then the README can display them.
+
+### 1. Help menu
+
+Capture:
+
+```bash
+./use.sh --help
+```
+
+Save as `docs/screenshots/01-help.png`.
+
+![Analyze-Access help menu](docs/screenshots/01-help.png)
+
+### 2. Automated security summary
+
+Capture:
+
+```bash
+./use.sh sample/access.log --summary
+```
+
+Save as `docs/screenshots/02-summary.png`.
+
+![Automated security summary](docs/screenshots/02-summary.png)
+
+### 3. Security detections
+
+Capture:
+
+```bash
+./use.sh sample/access.log --security
+```
+
+Save as `docs/screenshots/03-security-detections.png`.
+
+![Security detection results](docs/screenshots/03-security-detections.png)
+
+### 4. IP risk analysis
+
+Capture:
+
+```bash
+./use.sh sample/access.log --risk
+```
+
+Save as `docs/screenshots/04-ip-risk-analysis.png`.
+
+![IP risk analysis](docs/screenshots/04-ip-risk-analysis.png)
+
+### 5. JSON output
+
+Capture:
+
+```bash
+./use.sh sample/access.log --summary --json
+```
+
+Save as `docs/screenshots/05-json-output.png`.
+
+![JSON output](docs/screenshots/05-json-output.png)
+
+## Important notes
+
+- Detection is pattern-based and may produce false positives or miss activity that does not match the configured patterns.
+- Review suspicious requests in context before taking action.
+- The included `sample/access.log` is provided for demonstration and testing; use authorized log data when analyzing real environments.
+- The tool analyzes access-log evidence. It does not validate whether a detected request successfully exploited a vulnerability.
+
+## Contact
+
+- **GitHub:** [0xgbreil](https://github.com/0xgbreil)
+- **LinkedIn:** [Add your LinkedIn profile](https://www.linkedin.com/in/YOUR-LINKEDIN-USERNAME/)
+- **Email:** `YOUR-EMAIL@example.com`
+
+Replace the LinkedIn and email placeholders with your preferred public contact details before publishing.
