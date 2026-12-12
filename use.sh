@@ -6,10 +6,6 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 SCRIPT_NAME="${0##*/}"
 LIB_DIR="$SCRIPT_DIR/lib"
 
-# --- Source shared modules (order matters: common -> validate/parser ->
-#     analysis phases -> help. Each phase file only depends on common.sh
-#     and, where noted, on data already computed by an earlier module.) ---
-# shellcheck source=lib/common.sh
 source "$LIB_DIR/common.sh"        || { echo "Fatal: cannot load lib/common.sh" >&2; exit 1; }
 source "$LIB_DIR/validate.sh"      || die "cannot load lib/validate.sh"
 source "$LIB_DIR/parser.sh"        || die "cannot load lib/parser.sh"
@@ -21,19 +17,14 @@ source "$LIB_DIR/time_analysis.sh" || die "cannot load lib/time_analysis.sh"
 source "$LIB_DIR/advanced.sh"      || die "cannot load lib/advanced.sh"
 source "$LIB_DIR/help.sh"          || die "cannot load lib/help.sh"
 
-# --- Required utilities ---
 for cmd in awk grep sed sort uniq cut tr head tail wc; do
     require_cmd "$cmd"
 done
 
-# --- Working directory for this run (parsed cache + detection caches) ---
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/analyze-access.XXXXXX")" || die "Could not create temp working directory."
 cleanup() { [[ -n "${WORK_DIR:-}" && -d "$WORK_DIR" ]] && rm -rf "$WORK_DIR"; }
 trap cleanup EXIT INT TERM
 
-# ==========================================================================
-# Argument parsing
-# ==========================================================================
 LOG_FILE=""
 ACTIONS=()
 TARGET_IP=""
@@ -41,7 +32,6 @@ WANT_JSON="0"
 WANT_CSV="0"
 WANT_REPORT="0"
 
-# No arguments at all -> show help (per spec).
 if [[ $# -eq 0 ]]; then
     source "$LIB_DIR/logo.sh" 2>/dev/null && print_logo
     print_usage
@@ -69,7 +59,6 @@ while [[ $# -gt 0 ]]; do
             [[ -z "${2:-}" ]] && die "--ip requires an IP address argument."
             TARGET_IP="$2"; shift 2 ;;
 
-        # Phase 1
         --status)        ACTIONS+=("status");        shift ;;
         --methods)        ACTIONS+=("methods");        shift ;;
         --urls)           ACTIONS+=("urls");           shift ;;
@@ -78,7 +67,6 @@ while [[ $# -gt 0 ]]; do
         --referrers)      ACTIONS+=("referrers");      shift ;;
         --core)           ACTIONS+=("core");           shift ;;
 
-        # Phase 2
         --security)         ACTIONS+=("security");         shift ;;
         --sqli)              ACTIONS+=("sqli");              shift ;;
         --xss)               ACTIONS+=("xss");               shift ;;
@@ -89,7 +77,6 @@ while [[ $# -gt 0 ]]; do
         --webshell)               ACTIONS+=("webshell");           shift ;;
         --suspicious-urls)         ACTIONS+=("suspicious_urls");     shift ;;
 
-        # Phase 3
         --attacks)      ACTIONS+=("attacks");      shift ;;
         --bruteforce)    ACTIONS+=("bruteforce");    shift ;;
         --scanning)       ACTIONS+=("scanning");       shift ;;
@@ -98,19 +85,16 @@ while [[ $# -gt 0 ]]; do
         --flood)             ACTIONS+=("flood");           shift ;;
         --spikes)             ACTIONS+=("spikes");          shift ;;
 
-        # Phase 4
         --profile)  ACTIONS+=("profile");  shift ;;
         --risk)      ACTIONS+=("risk");      shift ;;
         --threats)    ACTIONS+=("threats");    shift ;;
 
-        # Phase 5
         --hourly)          ACTIONS+=("hourly");          shift ;;
         --timeline)          ACTIONS+=("timeline");          shift ;;
         --traffic-spikes)      ACTIONS+=("traffic_spikes");    shift ;;
         --attack-timeline)       ACTIONS+=("attack_timeline");   shift ;;
         --peak)                    ACTIONS+=("peak");                shift ;;
 
-        # Phase 6
         --correlate)   ACTIONS+=("correlate");   shift ;;
         --anomalies)    ACTIONS+=("anomalies");    shift ;;
         --summary)       ACTIONS+=("summary");       shift ;;
@@ -131,9 +115,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# ==========================================================================
-# Validation
-# ==========================================================================
 validate_log_file "$LOG_FILE"
 validate_output_conflicts
 [[ -n "$TARGET_IP" ]] && validate_ip_format "$TARGET_IP"
@@ -148,8 +129,6 @@ if [[ "$WANT_REPORT" == "1" ]]; then
     ACTIONS=("summary" "security" "attacks" "risk")
 fi
 
-# --profile without --ip is a usage error; --ip without any consuming
-# action is not an error (harmless), but we warn to help the user.
 for a in "${ACTIONS[@]:-}"; do
     if [[ "$a" == "profile" && -z "$TARGET_IP" ]]; then
         die "--profile requires --ip <address>, e.g. --ip 192.168.1.50 --profile"
@@ -158,9 +137,6 @@ done
 
 ensure_at_least_one_action
 
-# ==========================================================================
-# Banner + parse
-# ==========================================================================
 source "$LIB_DIR/logo.sh" 2>/dev/null && print_logo
 
 if [[ -z "$OUTPUT_FORMAT" ]]; then
@@ -173,9 +149,6 @@ if [[ -z "$OUTPUT_FORMAT" ]]; then
     info "Parsed $LOG_LINE_COUNT log line(s)."
 fi
 
-# ==========================================================================
-# Dispatch
-# ==========================================================================
 run_action() {
     case "$1" in
         status)            analyze_status ;;
