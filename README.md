@@ -4,7 +4,6 @@
 
 Analyze-Access is a command-line tool for examining Apache access logs, identifying suspicious web requests, detecting common attack patterns, and assessing IP-level risk. It is designed as a practical Blue Team / SOC learning project.
 
-
 ## Features
 
 ### Core log analysis
@@ -44,7 +43,33 @@ Analyze-Access is a command-line tool for examining Apache access logs, identify
 - Automated security summary
 - Text, JSON, and CSV output modes
 
+## Project structure
 
+```text
+Analyze-Access/
+├── use.sh
+├── README.md
+├── sample/
+│   └── access.log
+├── docs/
+│   └── screenshots/
+│       ├── 01-help.png
+│       ├── 02-summary.png
+│       ├── 03-security-detections.png
+│       └── 04-ip-risk-analysis.png
+└── lib/
+    ├── common.sh
+    ├── validate.sh
+    ├── parser.sh
+    ├── core_analysis.sh
+    ├── security.sh
+    ├── attacks.sh
+    ├── ip_analysis.sh
+    ├── time_analysis.sh
+    ├── advanced.sh
+    ├── help.sh
+    └── logo.sh
+```
 
 ## Requirements
 
@@ -84,8 +109,6 @@ Show the available options:
 ./use.sh --help
 ```
 
-![Help](docs/screenshots/01-help.png)
-
 Display the top 25 source IPs:
 
 ```bash
@@ -97,8 +120,6 @@ Run all Phase 2 security detectors:
 ```bash
 ./use.sh sample/access.log --security
 ```
-
-
 
 Review one IP address:
 
@@ -174,67 +195,37 @@ When multiple analysis flags are combined in JSON mode, each selected analysis e
 
 ## Screenshots
 
-The following screenshots are suggested to demonstrate the tool. Save the images in `docs/screenshots/` using these exact filenames, then the README can display them.
-
-### 1. Help menu
-
-Capture:
+### Help menu
 
 ```bash
 ./use.sh --help
 ```
 
-Save as `docs/screenshots/01-help.png`.
-
 ![Analyze-Access help menu](docs/screenshots/01-help.png)
 
-### 2. Automated security summary
-
-Capture:
+### Automated security summary
 
 ```bash
 ./use.sh sample/access.log --summary
 ```
 
-Save as `docs/screenshots/02-summary.png`.
-
 ![Automated security summary](docs/screenshots/02-summary.png)
 
-### 3. Security detections
-
-Capture:
+### Security detections
 
 ```bash
 ./use.sh sample/access.log --security
 ```
 
-Save as `docs/screenshots/03-security-detections.png`.
-
 ![Security detection results](docs/screenshots/03-security-detections.png)
 
-### 4. IP risk analysis
-
-Capture:
+### IP risk analysis
 
 ```bash
 ./use.sh sample/access.log --risk
 ```
 
-Save as `docs/screenshots/04-ip-risk-analysis.png`.
-
 ![IP risk analysis](docs/screenshots/04-ip-risk-analysis.png)
-
-### 5. JSON output
-
-Capture:
-
-```bash
-./use.sh sample/access.log --summary --json
-```
-
-Save as `docs/screenshots/05-json-output.png`.
-
-![JSON output](docs/screenshots/05-json-output.png)
 
 ## Important notes
 
