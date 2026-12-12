@@ -237,7 +237,7 @@ When multiple analysis flags are combined in JSON mode, each selected analysis e
 ## Contact
 
 - **GitHub:** [0xgbreil](https://github.com/0xgbreil)
-- **LinkedIn:** [Add your LinkedIn profile](https://www.linkedin.com/in/YOUR-LINKEDIN-USERNAME/)
-- **Email:** `YOUR-EMAIL@example.com`
+- **LinkedIn:** [Add your LinkedIn profile](https://www.linkedin.com/in/0xgbreil/)
+- **Email:** `mohammedgbreil70@gmail.com`
 
-Replace the LinkedIn and email placeholders with your preferred public contact details before publishing.
+
