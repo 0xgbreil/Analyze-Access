@@ -1,113 +1,93 @@
-# Analyze-Access
+# Analyze-Access v2.0.0
 
-Analyze-Access is a powerful and efficient Bash script designed to analyze Apache access.log files. The tool extracts and displays useful information from the logs, including IP addresses, requests, user agents, and referrers. Whether you're a system administrator, security analyst, or web developer, Analyze-Access helps you quickly identify trends, track visitors, and detect potential issues in your Apache server logs.
+A professional, Bash-based Apache `access.log` analyzer and security
+detection tool. Built for learning, DFIR, Blue Team, and SOC-related use
+cases — no dependencies beyond standard POSIX/GNU utilities
+(`awk`, `grep`, `sed`, `sort`, `uniq`, `cut`, `tr`, `head`, `tail`, `wc`).
 
-
-![Analyze Access Screenshot 4](images/analyze-access8.png)
-
-
-## 🚀 Features
-
-- 📊 **Display and count unique IP addresses**: Identify unique visitors and their frequency.
-    
-- 🔍 **Analyze request types and methods**: Understand the types of requests being made (GET, POST, etc.).
-  
-- 🖥️ **Identify and count User-Agents**: Detect the browsers and devices accessing your server.
-  
-- 🌍 **Extract and analyze referrer sources**: Track where your traffic is coming from.
-
-- 🎨 **Color-coded output**: Enhanced readability with color-coded terminal output.
-  
-- 🔄 **Interactive menu-driven interface**: Easy-to-use interface for seamless navigation.  
-
-
-## 📥 Installation
-
-To get started with **Analyze-Access**, follow these steps:
-
-### Prerequisites
-Make sure you have the following installed on your system:
-
-- 🖥️ **Bash** (typically pre-installed on most Linux systems)  
-- 📂 **Access to an Apache `access.log` file** to analyze  
-
-### Step-by-Step Installation
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/0xgbreil/Analyze-Access.git
-   ```
-2. **🔧 Navigate to the project directory:**
-   ```bash
-   cd Analyze-Access
-   ```
-3. **🛠 Make the script executable:**
-   ```bash
-   chmod +x analyze-access.sh
-   ```
-
-4. **🚀 Run the script:**
-   ```bash
-   ./analyze-access.sh
-   ```
-
-## 🛠 Usage
-
-After running the script, you will be presented with an interactive menu. Here's how to use it:
-
-1. Select an option from the menu to analyze specific parts of the access.log file.
-
-2. View the results directly in your terminal.
+## Quick Start
 
 ```bash
-Example:
-
-Enter the path to access.log: /var/log/apache2/access.log
-File exists. Proceeding...
-
-==========================================================================================
-
-1) Display and count IP addresses
-
-2) Display and count requests
-
-3) Display and count User Agents
-
-4) Display and count Referrers
-
-5) All
-
-99) Exit
-
-Enter the number: 
+chmod +x use.sh logo.sh
+./use.sh access.log --summary          # recommended default: full security digest
+./use.sh access.log --security         # run every Phase 2 detector
+./use.sh access.log --ips --top 25     # top 25 IPs by request count
+./use.sh access.log --ip 1.2.3.4 --profile   # deep-dive on one IP
+./use.sh access.log --report           # summary + security + attacks + risk
+./use.sh access.log --summary --json   # machine-readable output
 ```
-You will see an interactive menu with the following options:
 
-1. **Show unique IP addresses**: Displays a list of unique IP addresses and their counts.
+Run `./use.sh --help` for the full option list.
 
-2. **Analyze request methods**: Shows the distribution of HTTP request methods (GET, POST, etc.).
+## Project Layout
 
-3. **Identify User-Agents**: Lists the User-Agents and their frequencies.
+```
+use.sh                   Main entry point — CLI parsing & orchestration
+logo.sh                  Banner (sourced by use.sh, editable independently)
+lib/
+  common.sh               Colors, globals, print/severity helpers
+  validate.sh              Input & argument validation
+  parser.sh                 Single-pass log parser -> normalized TSV cache
+  core_analysis.sh           Phase 1: status/methods/urls/ips/UAs/referrers
+  security.sh                 Phase 2: SQLi/XSS/traversal/cmdi/webshell/etc.
+  attacks.sh                   Phase 3: bruteforce/scanning/enum/flood/spikes
+  ip_analysis.sh                 Phase 4: per-IP profiling & risk scoring
+  time_analysis.sh                Phase 5: hourly/timeline/spikes/peak
+  advanced.sh                      Phase 6: correlation/anomalies/summary
+  help.sh                           --help / --version text
+```
 
-4. **Extract referrer sources**: Displays the referrer URLs and their counts.
+## How It Works
 
-5. **Exit**: Exits the script.
+The raw log is parsed **once** (`lib/parser.sh`) into a tab-separated
+intermediate file:
 
+```
+ip  timestamp  method  path  protocol  status  size  referrer  useragent
+```
 
-## 🙏 Acknowledgments
+Every analysis phase reads from this cache instead of re-parsing the raw
+log, which keeps the tool fast even on logs with millions of lines
+(~300,000 lines / full security summary in ~3.5s in testing).
 
-- Special thanks to the open-source community for inspiration and support.
+## Risk Scoring Model
 
-- This tool was developed to simplify Apache log analysis for system administrators and developers.
+Each IP gets a 0-100 score combining:
 
+- Error rate (up to 20 pts)
+- Security-payload pattern hits — SQLi/XSS/traversal/cmdi/etc. (up to 30 pts)
+- Suspicious User-Agent match (10 pts)
+- Login/auth endpoint hammering (10-20 pts)
+- Total request volume over a dynamic (median-based) flood threshold (20 pts)
+- Single-minute request spikes (15 pts)
 
+Thresholds: **LOW** < 25, **MEDIUM** 25-49, **HIGH** 50-74, **CRITICAL** 75-100.
 
-## 📧 Contact
+## Extending
 
-For questions or feedback, feel free to reach out:
+- New detection patterns: add to the pattern variables at the top of
+  `lib/security.sh` (SQLI_PATTERNS, XSS_PATTERNS, etc.) or `lib/attacks.sh`.
+- New CLI flags: add a `case` arm in `use.sh`'s argument loop and dispatch
+  table, and implement the corresponding function in the relevant `lib/*.sh`.
+- New output formats: each analysis function already branches on
+  `$OUTPUT_FORMAT` ("", "json", "csv") — follow the existing pattern.
 
-- **Author**: Mohammed Gbreil
+## Output Formats
 
-- **LinkedIn**: https://www.linkedin.com/in/0xgbreil/
+- **Text** (default): colored, sectioned terminal output.
+- **`--json`**: each invoked analysis prints its own JSON value (object or
+  array) to stdout. Combining multiple flags (or `--report`) produces a
+  concatenated stream of JSON values, not a single wrapping document.
+- **`--csv`**: each analysis prints its own CSV block with a header row.
+  Fields that may contain commas/quotes (URLs, User-Agents, referrers) are
+  quoted per CSV convention.
 
-- **GitHub**: 0xgbreil
+## Notes
+
+- `logo.sh` is intentionally separate from `use.sh` — replace it with your
+  own banner without touching the main script.
+- Detection patterns are tuned for reasonable precision on typical
+  Apache combined-log traffic; as with any signature-based tool, review
+  findings before taking action and tune thresholds (env vars like
+  `BRUTEFORCE_THRESHOLD`, `SCANNING_THRESHOLD`, `ENUM_THRESHOLD`,
+  `FLOOD_MULTIPLIER`, `SPIKE_THRESHOLD`) to your own traffic patterns.
